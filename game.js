@@ -235,8 +235,8 @@
       status.textContent = "You made it! Press R or ↻ to play again.";
     } else if (player.riding) {
       status.textContent = pressure >= PLATFORM_READY_PRESSURE
-        ? "Platform raised—jump for the far ledge!"
-        : "You're on the platform. Keep building pressure to rise.";
+        ? "Platform raised—walk or jump to the far ledge!"
+        : "You're riding the lift—walk or jump while it rises.";
     } else if (player.x > 292 && player.x < 682 && player.y > 320) {
       status.textContent = "Careful—the water is below! Adjust pressure while you ride.";
     } else if (!won) {
