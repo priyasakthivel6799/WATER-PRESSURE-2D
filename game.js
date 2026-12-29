@@ -309,7 +309,7 @@
     ctx.save();
     roundedRect(758, 125, 93, 124, 7);
     ctx.clip();
-    const waterTop = 243 - pressure * 82;
+    const waterTop = 226 - pressure * 92;
     const tankWater = ctx.createLinearGradient(0, waterTop, 0, 249);
     tankWater.addColorStop(0, "#60e1e7");
     tankWater.addColorStop(1, "#138caf");
@@ -319,6 +319,16 @@
     for (let i = 0; i < 4; i++) {
       const waveX = 766 + ((i * 31 + time * 18) % 76);
       ctx.fillRect(waveX, waterTop + 6 + Math.sin(time * 2 + i) * 2, 14, 2);
+    }
+    ctx.strokeStyle = "#d7ffff";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(761, waterTop + 2);
+    ctx.lineTo(848, waterTop + 2);
+    ctx.stroke();
+    ctx.fillStyle = "#e7ffffcc";
+    for (let i = 0; i < 6; i++) {
+      ctx.fillRect(833, 132 + i * 20, i % 2 === 0 ? 12 : 7, 2);
     }
     ctx.restore();
 
@@ -334,6 +344,14 @@
     ctx.fillStyle = "#d8f6f7";
     ctx.font = "bold 9px Trebuchet MS, sans-serif";
     ctx.fillText("RESERVOIR", 769, 143);
+    ctx.textAlign = "center";
+    ctx.font = "bold 10px Trebuchet MS, sans-serif";
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "#07516b";
+    ctx.strokeText(`${Math.round(pressure * 100)}%`, 809, 242);
+    ctx.fillStyle = "#f3ffff";
+    ctx.fillText(`${Math.round(pressure * 100)}%`, 809, 242);
+    ctx.textAlign = "start";
 
     ctx.fillStyle = "#f3c76e";
     ctx.beginPath();
