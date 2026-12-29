@@ -23,6 +23,11 @@
     grounded: false, riding: false, facing: 1, walkPhase: 0
   };
   const goal = { x: 887, y: 272, w: 38, h: 60 };
+  const PRESSURE_MIN = 0;
+  const PRESSURE_MAX = 100;
+  const PRESSURE_BUILD_RATE = 48;
+  const PRESSURE_RELEASE_RATE = 58;
+  const PLATFORM_READY_PRESSURE = 78;
   const JUMP_BUFFER_TIME = 0.14;
   const COYOTE_TIME = 0.11;
   const JUMP_SPEED = -500;
@@ -30,7 +35,7 @@
   const RELEASED_JUMP_GRAVITY = 1800;
   const FALL_GRAVITY = 1850;
   const MAX_FALL_SPEED = 900;
-  let pressure = 0;
+  let pressure = PRESSURE_MIN;
   let lives = 3;
   let playerState = "GROUND";
   let won = false;
@@ -39,6 +44,14 @@
   let coyoteTimer = 0;
   let lastTime = 0;
   let time = 0;
+
+  function pressureRatio() {
+    return pressure / PRESSURE_MAX;
+  }
+
+  function pressurePercent() {
+    return Math.round(pressure);
+  }
 
   function resetPlayer() {
     player.x = 72;
@@ -54,7 +67,7 @@
     coyoteTimer = 0;
     platform.y = platform.low;
     platform.previousY = platform.y;
-    pressure = 0;
+    pressure = PRESSURE_MIN;
   }
 
   function reset() {
@@ -118,11 +131,15 @@
     time += dt;
     if (won || gameOver) return;
 
-    if (keys.has("ArrowUp") || keys.has("KeyW")) pressure = Math.min(1, pressure + dt * 0.48);
-    if (keys.has("ArrowDown") || keys.has("KeyS")) pressure = Math.max(0, pressure - dt * 0.58);
+    if (keys.has("ArrowUp") || keys.has("KeyW")) {
+      pressure = Math.min(PRESSURE_MAX, pressure + dt * PRESSURE_BUILD_RATE);
+    }
+    if (keys.has("ArrowDown") || keys.has("KeyS")) {
+      pressure = Math.max(PRESSURE_MIN, pressure - dt * PRESSURE_RELEASE_RATE);
+    }
 
     platform.previousY = platform.y;
-    platform.y = platform.low - (platform.low - platform.high) * pressure;
+    platform.y = platform.low - (platform.low - platform.high) * pressureRatio();
     if (player.riding) player.y += platform.y - platform.previousY;
 
     const left = keys.has("ArrowLeft") || keys.has("KeyA");
@@ -217,7 +234,7 @@
       playerState = "EXIT";
       status.textContent = "You made it! Press R or ↻ to play again.";
     } else if (player.riding) {
-      status.textContent = pressure > 0.78
+      status.textContent = pressure >= PLATFORM_READY_PRESSURE
         ? "Platform raised—jump for the far ledge!"
         : "You're on the platform. Keep building pressure to rise.";
     } else if (player.x > 292 && player.x < 682 && player.y > 320) {
@@ -309,7 +326,7 @@
     ctx.save();
     roundedRect(758, 125, 93, 124, 7);
     ctx.clip();
-    const waterTop = 226 - pressure * 92;
+    const waterTop = 226 - pressureRatio() * 92;
     const tankWater = ctx.createLinearGradient(0, waterTop, 0, 249);
     tankWater.addColorStop(0, "#60e1e7");
     tankWater.addColorStop(1, "#138caf");
@@ -348,9 +365,9 @@
     ctx.font = "bold 10px Trebuchet MS, sans-serif";
     ctx.lineWidth = 2;
     ctx.strokeStyle = "#07516b";
-    ctx.strokeText(`${Math.round(pressure * 100)}%`, 809, 242);
+    ctx.strokeText(`${pressurePercent()}%`, 809, 242);
     ctx.fillStyle = "#f3ffff";
-    ctx.fillText(`${Math.round(pressure * 100)}%`, 809, 242);
+    ctx.fillText(`${pressurePercent()}%`, 809, 242);
     ctx.textAlign = "start";
 
     ctx.fillStyle = "#f3c76e";
@@ -416,6 +433,9 @@
     ctx.fillStyle = "#e7faff";
     ctx.font = "bold 14px Trebuchet MS, sans-serif";
     ctx.fillText("WATER PRESSURE", 38, 45);
+    ctx.textAlign = "right";
+    ctx.fillText(`${pressurePercent()}%`, 248, 45);
+    ctx.textAlign = "start";
     ctx.fillStyle = "#214b5e";
     roundedRect(38, 58, 210, 17, 7);
     ctx.fill();
@@ -423,12 +443,20 @@
     fill.addColorStop(0, "#35d6dd");
     fill.addColorStop(1, "#a9fae7");
     ctx.fillStyle = fill;
-    roundedRect(38, 58, 210 * pressure, 17, 7);
+    roundedRect(38, 58, 210 * pressureRatio(), 17, 7);
     ctx.fill();
+    ctx.fillStyle = "#09253799";
+    for (let i = 0; i <= 4; i++) {
+      ctx.fillRect(38 + 52.5 * i, 58, 1, 17);
+    }
     ctx.fillStyle = "#b2d8e2";
-    ctx.font = "12px Trebuchet MS, sans-serif";
-    ctx.fillText("HOLD ↑ TO PUMP", 38, 91);
-    ctx.fillText(`${Math.round(pressure * 100)}%`, 210, 91);
+    ctx.font = "11px Trebuchet MS, sans-serif";
+    ctx.fillText(`${PRESSURE_MIN}%`, 38, 91);
+    ctx.textAlign = "center";
+    ctx.fillText("W/↑ PUMP · S/↓ RELEASE", 143, 91);
+    ctx.textAlign = "right";
+    ctx.fillText(`${PRESSURE_MAX}%`, 248, 91);
+    ctx.textAlign = "start";
     ctx.fillStyle = "#e7faff";
     ctx.font = "bold 11px Trebuchet MS, sans-serif";
     ctx.fillText(`LIVES: ${lives}`, 38, 112);
@@ -450,7 +478,7 @@
     }
 
     ctx.fillStyle = "#66e2e8";
-    ctx.globalAlpha = .45 + pressure * .35;
+    ctx.globalAlpha = .45 + pressureRatio() * .35;
     ctx.beginPath();
     ctx.ellipse(platform.x + platform.w / 2, platform.y + 37, 45, 9 + Math.sin(time * 5) * 2, 0, 0, Math.PI * 2);
     ctx.fill();
