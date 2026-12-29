@@ -306,7 +306,7 @@
         : "You're riding the lift—walk or jump while it rises.";
     } else if (player.x > 292 && player.x < 682 && player.y > 320) {
       status.textContent = "Careful—the water is below! Adjust pressure while you ride.";
-    } else if (!won) {
+    } else {
       status.textContent = "Reach the goal flag on the far ledge.";
     }
   }
