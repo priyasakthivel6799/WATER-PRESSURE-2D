@@ -23,12 +23,20 @@
     grounded: false, riding: false, facing: 1, walkPhase: 0
   };
   const goal = { x: 887, y: 272, w: 38, h: 60 };
+  const JUMP_BUFFER_TIME = 0.14;
+  const COYOTE_TIME = 0.11;
+  const JUMP_SPEED = -500;
+  const HELD_JUMP_GRAVITY = 1000;
+  const RELEASED_JUMP_GRAVITY = 1800;
+  const FALL_GRAVITY = 1850;
+  const MAX_FALL_SPEED = 900;
   let pressure = 0;
   let lives = 3;
   let playerState = "GROUND";
   let won = false;
   let gameOver = false;
-  let jumpQueued = false;
+  let jumpBufferTimer = 0;
+  let coyoteTimer = 0;
   let lastTime = 0;
   let time = 0;
 
@@ -42,6 +50,8 @@
     player.facing = 1;
     player.walkPhase = 0;
     playerState = "GROUND";
+    jumpBufferTimer = 0;
+    coyoteTimer = 0;
     platform.y = platform.low;
     platform.previousY = platform.y;
     pressure = 0;
@@ -58,7 +68,7 @@
   function keyDown(key) {
     keys.add(key);
     if (key === "Space" && !keys.has("Space:held")) {
-      jumpQueued = true;
+      jumpBufferTimer = JUMP_BUFFER_TIME;
       keys.add("Space:held");
     }
     if (key === "KeyR") reset();
@@ -82,7 +92,10 @@
     keyDown(key);
   });
   window.addEventListener("keyup", (event) => keyUp(keyboardCode(event)));
-  window.addEventListener("blur", () => keys.clear());
+  window.addEventListener("blur", () => {
+    keys.clear();
+    jumpBufferTimer = 0;
+  });
 
   document.querySelectorAll(".controls button").forEach((button) => {
     const key = button.dataset.key;
@@ -126,12 +139,17 @@
       player.vx += Math.sign(player.vx) * -Math.min(Math.abs(player.vx), friction * dt);
     }
 
-    if (jumpQueued && player.grounded) {
-      player.vy = -425;
+    jumpBufferTimer = Math.max(0, jumpBufferTimer - dt);
+    coyoteTimer = player.grounded
+      ? COYOTE_TIME
+      : Math.max(0, coyoteTimer - dt);
+    if (jumpBufferTimer > 0 && (player.grounded || coyoteTimer > 0)) {
+      player.vy = JUMP_SPEED;
       player.grounded = false;
       player.riding = false;
+      coyoteTimer = 0;
+      jumpBufferTimer = 0;
     }
-    jumpQueued = false;
 
     const previousX = player.x;
     player.x += player.vx * dt;
@@ -146,7 +164,10 @@
       }
     }
     const oldBottom = player.y + player.h;
-    player.vy = Math.min(680, player.vy + 1120 * dt);
+    const gravity = player.vy < 0
+      ? keys.has("Space:held") ? HELD_JUMP_GRAVITY : RELEASED_JUMP_GRAVITY
+      : FALL_GRAVITY;
+    player.vy = Math.min(MAX_FALL_SPEED, player.vy + gravity * dt);
     player.y += player.vy * dt;
     player.grounded = false;
     player.riding = false;
