@@ -69,11 +69,19 @@
     if (key === "Space") keys.delete("Space:held");
   }
 
+  function keyboardCode(event) {
+    if (event.code && event.code !== "Unidentified") return event.code;
+    if (event.key === " ") return "Space";
+    if (/^[a-z]$/i.test(event.key)) return `Key${event.key.toUpperCase()}`;
+    return event.key;
+  }
+
   window.addEventListener("keydown", (event) => {
-    if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space"].includes(event.code)) event.preventDefault();
-    keyDown(event.code);
+    const key = keyboardCode(event);
+    if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space"].includes(key)) event.preventDefault();
+    keyDown(key);
   });
-  window.addEventListener("keyup", (event) => keyUp(event.code));
+  window.addEventListener("keyup", (event) => keyUp(keyboardCode(event)));
   window.addEventListener("blur", () => keys.clear());
 
   document.querySelectorAll(".controls button").forEach((button) => {

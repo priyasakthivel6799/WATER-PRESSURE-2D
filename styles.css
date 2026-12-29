@@ -71,6 +71,11 @@ canvas {
   background: #102f43;
 }
 
+canvas:focus-visible {
+  outline: 2px solid #8ceaf3;
+  outline-offset: -4px;
+}
+
 .status {
   min-height: 34px;
   padding: 9px 14px;
