@@ -19,7 +19,7 @@
   ];
   const platform = { x: 416, w: 164, h: 22, low: 410, high: 260, y: 410, previousY: 410 };
   const player = {
-    x: 72, y: 407, w: 25, h: 43, vx: 0, vy: 0,
+    x: 72, y: 407, w: 30, h: 43, vx: 0, vy: 0,
     grounded: false, riding: false, facing: 1, walkPhase: 0
   };
   const goal = { x: 887, y: 272, w: 38, h: 60 };
@@ -76,6 +76,13 @@
     won = false;
     gameOver = false;
     status.textContent = "Reach the exit on the far ledge.";
+  }
+
+  function rectanglesOverlap(a, b) {
+    return a.x < b.x + b.w &&
+      a.x + a.w > b.x &&
+      a.y < b.y + b.h &&
+      a.y + a.h > b.y;
   }
 
   function keyDown(key) {
@@ -173,16 +180,13 @@
     player.x += player.vx * dt;
     player.x = Math.max(0, Math.min(WIDTH - player.w, player.x));
     for (const surface of surfaces) {
-      const overlapsY = player.y + player.h > surface.y && player.y < surface.y + surface.h;
-      const overlapsX = player.x + player.w > surface.x && player.x < surface.x + surface.w;
-      if (overlapsX && overlapsY) {
+      if (rectanglesOverlap(player, surface)) {
         if (player.vx > 0 && previousX + player.w <= surface.x) player.x = surface.x - player.w;
         else if (player.vx < 0 && previousX >= surface.x + surface.w) player.x = surface.x + surface.w;
         player.vx = 0;
       }
     }
     const previousY = player.y;
-    const oldBottom = previousY + player.h;
     const gravity = player.vy < 0
       ? keys.has("Space:held") ? HELD_JUMP_GRAVITY : RELEASED_JUMP_GRAVITY
       : FALL_GRAVITY;
@@ -196,7 +200,7 @@
       const overlapsX = player.x + player.w > surface.x && player.x < surface.x + surface.w;
       const newBottom = player.y + player.h;
       const surfaceBottom = surface.y + surface.h;
-      if (overlapsX && player.vy >= 0 && oldBottom <= surface.y + 5 && newBottom >= surface.y) {
+      if (overlapsX && player.vy >= 0 && previousY < surface.y && newBottom >= surface.y) {
         player.y = surface.y - player.h;
         player.vy = 0;
         player.grounded = true;
@@ -204,7 +208,7 @@
         playerState = surface.kind === "platform"
           ? "PLATFORM"
           : surface.kind === "crate" ? "CRATE" : "GROUND";
-      } else if (overlapsX && player.vy < 0 && previousY >= surfaceBottom - 5 && player.y <= surfaceBottom) {
+      } else if (overlapsX && player.vy < 0 && previousY >= surfaceBottom && player.y <= surfaceBottom) {
         player.y = surfaceBottom;
         player.vy = 0;
       }
@@ -546,13 +550,12 @@
 
     ctx.fillStyle = "#09233188";
     ctx.beginPath();
-    ctx.ellipse(centerX, y + player.h + 1, 13, 3, 0, 0, Math.PI * 2);
+    ctx.ellipse(centerX, y + player.h + 1, 15, 3, 0, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.save();
-    ctx.translate(centerX, y + player.h);
-    ctx.scale(player.facing * 1.25, 1.25);
-    ctx.translate(0, -player.h);
+    ctx.translate(centerX, y);
+    ctx.scale(player.facing * 1.15, 1);
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
 
