@@ -200,7 +200,10 @@
         { x: 850, y: 285, w: 26, h: 47, kind: "crate" }
       ];
       const platform = { x: 416, w: 164, h: 22, low: 410, high: 260, y: 410, previousY: 410 };
-      const player = { x: 72, y: 407, w: 25, h: 43, vx: 0, vy: 0, grounded: false, riding: false };
+      const player = {
+        x: 72, y: 407, w: 25, h: 43, vx: 0, vy: 0,
+        grounded: false, riding: false, facing: 1, walkPhase: 0
+      };
       const goal = { x: 887, y: 272, w: 38, h: 60 };
       let pressure = 0;
       let won = false;
@@ -215,6 +218,8 @@
         player.vy = 0;
         player.grounded = false;
         player.riding = false;
+        player.facing = 1;
+        player.walkPhase = 0;
         platform.y = platform.low;
         platform.previousY = platform.y;
         pressure = 0;
@@ -274,6 +279,7 @@
         const left = keys.has("ArrowLeft") || keys.has("KeyA");
         const right = keys.has("ArrowRight") || keys.has("KeyD");
         const direction = Number(right) - Number(left);
+        if (direction) player.facing = direction;
         const acceleration = player.grounded ? 1900 : 1250;
         const maxSpeed = 255;
         if (direction) {
@@ -319,6 +325,10 @@
             player.grounded = true;
             player.riding = surface.kind === "platform";
           }
+        }
+
+        if (player.grounded && Math.abs(player.vx) > 18) {
+          player.walkPhase += dt * (8 + Math.abs(player.vx) * 0.035);
         }
 
         if (player.y > HEIGHT + 80) {
@@ -551,22 +561,83 @@
       }
 
       function drawPlayer() {
-        const x = player.x;
+        const centerX = player.x + player.w / 2;
         const y = player.y;
-        ctx.fillStyle = "#102a36";
-        roundedRect(x + 2, y + 6, player.w - 4, player.h - 6, 8);
+        const moving = player.grounded ? Math.min(1, Math.abs(player.vx) / 85) : 0;
+        const stride = Math.sin(player.walkPhase) * 4 * moving;
+        const armSwing = Math.sin(player.walkPhase) * 3 * moving;
+        const airborne = !player.grounded;
+
+        ctx.fillStyle = "#09233188";
+        ctx.beginPath();
+        ctx.ellipse(centerX, y + player.h + 1, 13, 3, 0, 0, Math.PI * 2);
         ctx.fill();
+
+        ctx.save();
+        ctx.translate(centerX, y + player.h);
+        ctx.scale(player.facing * 1.25, 1.25);
+        ctx.translate(0, -player.h);
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+
+        ctx.fillStyle = "#176478";
+        roundedRect(-12, 19, 7, 14, 3);
+        ctx.fill();
+        ctx.fillStyle = "#58d2d7";
+        ctx.fillRect(-10, 22, 3, 3);
+
+        ctx.strokeStyle = "#173b4a";
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(-4, 31);
+        ctx.lineTo(-5 - stride, airborne ? 40 : 41);
+        ctx.moveTo(4, 31);
+        ctx.lineTo(5 + stride, airborne ? 38 : 41);
+        ctx.stroke();
+        ctx.strokeStyle = "#f0ca82";
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(-5 - stride, airborne ? 40 : 41);
+        ctx.lineTo(-2 - stride, airborne ? 41 : 42);
+        ctx.moveTo(5 + stride, airborne ? 38 : 41);
+        ctx.lineTo(8 + stride, airborne ? 39 : 42);
+        ctx.stroke();
+
+        ctx.strokeStyle = "#e8a66f";
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(-8, 19);
+        ctx.lineTo(-10 - armSwing, airborne ? 23 : 27);
+        ctx.lineTo(-9 - armSwing, airborne ? 27 : 31);
+        ctx.moveTo(8, 19);
+        ctx.lineTo(10 + armSwing, airborne ? 22 : 27);
+        ctx.lineTo(9 + armSwing, airborne ? 26 : 31);
+        ctx.stroke();
+
+        ctx.fillStyle = "#e87959";
+        roundedRect(-9, 15, 18, 19, 5);
+        ctx.fill();
+        ctx.fillStyle = "#f8b36e";
+        ctx.fillRect(-1, 19, 2, 12);
+        ctx.fillStyle = "#fff0bd";
+        ctx.fillRect(-5, 23, 3, 3);
+        ctx.fillRect(2, 23, 3, 3);
+
         ctx.fillStyle = "#f3b77b";
-        roundedRect(x + 4, y, player.w - 8, 19, 7);
+        roundedRect(-7, 1, 14, 16, 6);
         ctx.fill();
-        ctx.fillStyle = "#e6f4f1";
-        roundedRect(x, y + 16, player.w, 23, 6);
+        ctx.fillStyle = "#33434a";
+        roundedRect(-8, 0, 16, 7, 5);
         ctx.fill();
-        ctx.fillStyle = "#087e91";
-        ctx.fillRect(x + 3, y + 34, 8, 9);
-        ctx.fillRect(x + 14, y + 34, 8, 9);
-        ctx.fillStyle = "#17394b";
-        ctx.fillRect(x + (player.vx < 0 ? 6 : 14), y + 7, 3, 4);
+        ctx.fillRect(-8, 4, 4, 7);
+        ctx.fillStyle = "#f4d184";
+        ctx.fillRect(-6, 5, 13, 2);
+        ctx.fillStyle = "#183743";
+        ctx.fillRect(3, 8, 2, 3);
+        ctx.fillStyle = "#fff0dc";
+        ctx.fillRect(4, 8, 1, 1);
+
+        ctx.restore();
       }
 
       function drawGoal() {
