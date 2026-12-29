@@ -26,7 +26,7 @@
     x: 72, y: 407, w: 30, h: 43, vx: 0, vy: 0,
     grounded: false, riding: false, facing: 1, walkPhase: 0
   };
-  const goal = { x: 887, y: 272, w: 38, h: 60 };
+  const goal = { x: 880, y: 286, w: 64, h: 46 };
   const PRESSURE_MIN = 0;
   const PRESSURE_MAX = 100;
   const PRESSURE_BUILD_RATE = 48;
@@ -83,7 +83,7 @@
     won = false;
     gameOver = false;
     gameOverReason = "";
-    status.textContent = "Reach the exit on the far ledge.";
+    status.textContent = "Reach the goal flag on the far ledge.";
   }
 
   function endGame(reason) {
@@ -263,12 +263,11 @@
       }
     }
 
-    const touchesGoal = player.x + player.w > goal.x && player.x < goal.x + goal.w &&
-      player.y + player.h > goal.y && player.y < goal.y + goal.h;
+    const touchesGoal = rectanglesOverlap(player, goal);
     if (touchesGoal) {
       won = true;
-      playerState = "EXIT";
-      status.textContent = "You made it! Press R or ↻ to play again.";
+      playerState = "GOAL";
+      status.textContent = "Goal reached! Press R or ↻ to play again.";
     } else if (player.riding) {
       status.textContent = pressure >= PLATFORM_READY_PRESSURE
         ? "Platform raised—walk or jump to the far ledge!"
@@ -276,7 +275,7 @@
     } else if (player.x > 292 && player.x < 682 && player.y > 320) {
       status.textContent = "Careful—the water is below! Adjust pressure while you ride.";
     } else if (!won) {
-      status.textContent = "Reach the exit on the far ledge.";
+      status.textContent = "Reach the goal flag on the far ledge.";
     }
   }
 
@@ -711,19 +710,46 @@
   function drawGoal() {
     const pulse = .65 + Math.sin(time * 4) * .2;
     ctx.globalAlpha = pulse;
-    ctx.fillStyle = "#67ffce";
+    ctx.fillStyle = "#58edc7";
     ctx.shadowColor = "#62ffd0";
-    ctx.shadowBlur = 22;
-    roundedRect(goal.x, goal.y, goal.w, goal.h, 16);
+    ctx.shadowBlur = 18;
+    roundedRect(goal.x - 7, 326, goal.w + 14, 8, 4);
     ctx.fill();
     ctx.shadowBlur = 0;
-    ctx.fillStyle = "#123e4a";
-    roundedRect(goal.x + 8, goal.y + 8, goal.w - 16, goal.h - 8, 11);
-    ctx.fill();
+
     ctx.globalAlpha = 1;
+    const poleX = goal.x + goal.w / 2;
+    const poleTop = 244;
+    ctx.lineCap = "round";
+    ctx.strokeStyle = "#554a37";
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(poleX, 328);
+    ctx.lineTo(poleX, poleTop);
+    ctx.stroke();
+    ctx.strokeStyle = "#f4d893";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(poleX - 1, 324);
+    ctx.lineTo(poleX - 1, poleTop + 2);
+    ctx.stroke();
+
+    const wave = Math.sin(time * 5) * 3;
+    const flag = ctx.createLinearGradient(poleX, 0, poleX + 30, 0);
+    flag.addColorStop(0, "#83f7d8");
+    flag.addColorStop(1, "#21bdaf");
+    ctx.fillStyle = flag;
+    ctx.beginPath();
+    ctx.moveTo(poleX + 3, poleTop + 4);
+    ctx.quadraticCurveTo(poleX + 16, poleTop + wave, poleX + 29, poleTop + 8);
+    ctx.lineTo(poleX + 26, poleTop + 25 + wave);
+    ctx.quadraticCurveTo(poleX + 14, poleTop + 19, poleX + 3, poleTop + 27);
+    ctx.closePath();
+    ctx.fill();
+
     ctx.fillStyle = "#d0fff0";
     ctx.font = "bold 11px Trebuchet MS, sans-serif";
-    ctx.fillText("EXIT", goal.x + 8, goal.y - 9);
+    ctx.fillText("GOAL", goal.x + 12, 316);
   }
 
   function draw() {
@@ -749,11 +775,11 @@
       ctx.textAlign = "center";
       ctx.fillStyle = won ? "#a8ffe5" : "#ffd2a8";
       ctx.font = "bold 31px Trebuchet MS, sans-serif";
-      ctx.fillText(won ? "PRESSURE RELEASED!" : "GAME OVER", WIDTH / 2, 232);
+      ctx.fillText(won ? "GOAL REACHED!" : "GAME OVER", WIDTH / 2, 232);
       ctx.fillStyle = "#e5f8ff";
       ctx.font = "16px Trebuchet MS, sans-serif";
       ctx.fillText(
-        won ? "You found your way to safety." : `${gameOverReason} Press R or ↻ to try again.`,
+        won ? "You made it to the destination." : `${gameOverReason} Press R or ↻ to try again.`,
         WIDTH / 2,
         266
       );
