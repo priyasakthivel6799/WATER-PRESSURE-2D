@@ -206,12 +206,15 @@
       };
       const goal = { x: 887, y: 272, w: 38, h: 60 };
       let pressure = 0;
+      let lives = 3;
+      let playerState = "GROUND";
       let won = false;
+      let gameOver = false;
       let jumpQueued = false;
       let lastTime = 0;
       let time = 0;
 
-      function reset() {
+      function resetPlayer() {
         player.x = 72;
         player.y = 407;
         player.vx = 0;
@@ -220,10 +223,17 @@
         player.riding = false;
         player.facing = 1;
         player.walkPhase = 0;
+        playerState = "GROUND";
         platform.y = platform.low;
         platform.previousY = platform.y;
         pressure = 0;
+      }
+
+      function reset() {
+        resetPlayer();
+        lives = 3;
         won = false;
+        gameOver = false;
         status.textContent = "Reach the exit on the far ledge.";
       }
 
@@ -267,7 +277,7 @@
 
       function update(dt) {
         time += dt;
-        if (won) return;
+        if (won || gameOver) return;
 
         if (keys.has("ArrowUp") || keys.has("KeyW")) pressure = Math.min(1, pressure + dt * 0.48);
         if (keys.has("ArrowDown") || keys.has("KeyS")) pressure = Math.max(0, pressure - dt * 0.58);
@@ -316,6 +326,7 @@
         player.riding = false;
 
         const surfaces = solids.concat(obstacles, [{ x: platform.x, y: platform.y, w: platform.w, h: platform.h, kind: "platform" }]);
+        playerState = "AIRBORNE";
         for (const surface of surfaces) {
           const overlapsX = player.x + player.w > surface.x && player.x < surface.x + surface.w;
           const newBottom = player.y + player.h;
@@ -324,6 +335,9 @@
             player.vy = 0;
             player.grounded = true;
             player.riding = surface.kind === "platform";
+            playerState = surface.kind === "platform"
+              ? "PLATFORM"
+              : surface.kind === "crate" ? "CRATE" : "GROUND";
           }
         }
 
@@ -332,14 +346,23 @@
         }
 
         if (player.y > HEIGHT + 80) {
-          reset();
-          status.textContent = "Back to the start—build pressure and try again.";
+          lives -= 1;
+          if (lives === 0) {
+            gameOver = true;
+            playerState = "LOST";
+            status.textContent = "Out of lives. Press R or ↻ to try again.";
+            return;
+          }
+          resetPlayer();
+          status.textContent = `Splash! ${lives} lives left—try again.`;
+          return;
         }
 
         const touchesGoal = player.x + player.w > goal.x && player.x < goal.x + goal.w &&
           player.y + player.h > goal.y && player.y < goal.y + goal.h;
         if (touchesGoal) {
           won = true;
+          playerState = "EXIT";
           status.textContent = "You made it! Press R or ↻ to play again.";
         } else if (player.riding) {
           status.textContent = pressure > 0.78
@@ -514,11 +537,11 @@
 
       function drawPressureGauge() {
         ctx.fillStyle = "#092537cc";
-        roundedRect(22, 20, 244, 83, 12);
+        roundedRect(22, 20, 284, 105, 12);
         ctx.fill();
         ctx.strokeStyle = "#77cfdd";
         ctx.lineWidth = 2;
-        roundedRect(22, 20, 244, 83, 12);
+        roundedRect(22, 20, 284, 105, 12);
         ctx.stroke();
         ctx.fillStyle = "#e7faff";
         ctx.font = "bold 14px Trebuchet MS, sans-serif";
@@ -536,6 +559,10 @@
         ctx.font = "12px Trebuchet MS, sans-serif";
         ctx.fillText("HOLD ↑ TO PUMP", 38, 91);
         ctx.fillText(`${Math.round(pressure * 100)}%`, 210, 91);
+        ctx.fillStyle = "#e7faff";
+        ctx.font = "bold 11px Trebuchet MS, sans-serif";
+        ctx.fillText(`LIVES: ${lives}`, 38, 112);
+        ctx.fillText(`PLAYER: ${playerState}`, 132, 112);
       }
 
       function drawPlatform() {
@@ -668,7 +695,7 @@
         drawPlayer();
         drawPressureGauge();
 
-        if (won) {
+        if (won || gameOver) {
           ctx.fillStyle = "#062537cc";
           roundedRect(281, 184, 398, 120, 18);
           ctx.fill();
@@ -677,12 +704,12 @@
           roundedRect(281, 184, 398, 120, 18);
           ctx.stroke();
           ctx.textAlign = "center";
-          ctx.fillStyle = "#a8ffe5";
+          ctx.fillStyle = won ? "#a8ffe5" : "#ffd2a8";
           ctx.font = "bold 31px Trebuchet MS, sans-serif";
-          ctx.fillText("PRESSURE RELEASED!", WIDTH / 2, 232);
+          ctx.fillText(won ? "PRESSURE RELEASED!" : "OUT OF LIVES", WIDTH / 2, 232);
           ctx.fillStyle = "#e5f8ff";
           ctx.font = "16px Trebuchet MS, sans-serif";
-          ctx.fillText("You found your way to safety.", WIDTH / 2, 266);
+          ctx.fillText(won ? "You found your way to safety." : "Press R or ↻ to try again.", WIDTH / 2, 266);
           ctx.textAlign = "start";
         }
       }
