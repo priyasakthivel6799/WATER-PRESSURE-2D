@@ -193,6 +193,11 @@
         { x: 0, y: 450, w: 292, h: 90, kind: "shore" },
         { x: 682, y: 332, w: 278, h: 208, kind: "shore" }
       ];
+      const obstacles = [
+        { x: 748, y: 294, w: 46, h: 38, kind: "crate" },
+        { x: 814, y: 306, w: 34, h: 26, kind: "crate" },
+        { x: 850, y: 285, w: 26, h: 47, kind: "crate" }
+      ];
       const platform = { x: 416, w: 164, h: 22, low: 410, high: 260, y: 410, previousY: 410 };
       const player = { x: 72, y: 407, w: 25, h: 43, vx: 0, vy: 0, grounded: false, riding: false };
       const goal = { x: 887, y: 272, w: 38, h: 60 };
@@ -285,15 +290,25 @@
         }
         jumpQueued = false;
 
+        const previousX = player.x;
         player.x += player.vx * dt;
         player.x = Math.max(0, Math.min(WIDTH - player.w, player.x));
+        for (const obstacle of obstacles) {
+          const overlapsY = player.y + player.h > obstacle.y && player.y < obstacle.y + obstacle.h;
+          const overlapsX = player.x + player.w > obstacle.x && player.x < obstacle.x + obstacle.w;
+          if (overlapsX && overlapsY) {
+            if (previousX + player.w <= obstacle.x) player.x = obstacle.x - player.w;
+            else if (previousX >= obstacle.x + obstacle.w) player.x = obstacle.x + obstacle.w;
+            player.vx = 0;
+          }
+        }
         const oldBottom = player.y + player.h;
         player.vy = Math.min(680, player.vy + 1120 * dt);
         player.y += player.vy * dt;
         player.grounded = false;
         player.riding = false;
 
-        const surfaces = solids.concat([{ x: platform.x, y: platform.y, w: platform.w, h: platform.h, kind: "platform" }]);
+        const surfaces = solids.concat(obstacles, [{ x: platform.x, y: platform.y, w: platform.w, h: platform.h, kind: "platform" }]);
         for (const surface of surfaces) {
           const overlapsX = player.x + player.w > surface.x && player.x < surface.x + surface.w;
           const newBottom = player.y + player.h;
@@ -377,6 +392,75 @@
         ctx.globalAlpha = 1;
       }
 
+      function drawTankAndPipes() {
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.strokeStyle = "#294e60";
+        ctx.lineWidth = 18;
+        ctx.beginPath();
+        ctx.moveTo(789, 258);
+        ctx.lineTo(789, 280);
+        ctx.lineTo(640, 280);
+        ctx.lineTo(640, 391);
+        ctx.lineTo(594, 391);
+        ctx.stroke();
+        ctx.strokeStyle = "#56c9d5";
+        ctx.lineWidth = 8;
+        ctx.beginPath();
+        ctx.moveTo(789, 258);
+        ctx.lineTo(789, 280);
+        ctx.lineTo(640, 280);
+        ctx.lineTo(640, 391);
+        ctx.lineTo(594, 391);
+        ctx.stroke();
+
+        ctx.fillStyle = "#b4d7d9";
+        roundedRect(744, 111, 121, 152, 15);
+        ctx.fill();
+        ctx.fillStyle = "#284f60";
+        roundedRect(752, 119, 105, 136, 10);
+        ctx.fill();
+        ctx.save();
+        roundedRect(758, 125, 93, 124, 7);
+        ctx.clip();
+        const waterTop = 243 - pressure * 82;
+        const tankWater = ctx.createLinearGradient(0, waterTop, 0, 249);
+        tankWater.addColorStop(0, "#60e1e7");
+        tankWater.addColorStop(1, "#138caf");
+        ctx.fillStyle = tankWater;
+        ctx.fillRect(758, waterTop, 93, 124);
+        ctx.fillStyle = "#b8ffff99";
+        for (let i = 0; i < 4; i++) {
+          const waveX = 766 + ((i * 31 + time * 18) % 76);
+          ctx.fillRect(waveX, waterTop + 6 + Math.sin(time * 2 + i) * 2, 14, 2);
+        }
+        ctx.restore();
+
+        ctx.strokeStyle = "#d9f4e8";
+        ctx.lineWidth = 3;
+        roundedRect(758, 125, 93, 124, 7);
+        ctx.stroke();
+        ctx.fillStyle = "#d8edf0";
+        ctx.fillRect(739, 106, 131, 10);
+        ctx.fillRect(755, 261, 20, 7);
+        ctx.fillStyle = "#294e60";
+        ctx.fillRect(777, 268, 24, 7);
+        ctx.fillStyle = "#d8f6f7";
+        ctx.font = "bold 9px Trebuchet MS, sans-serif";
+        ctx.fillText("RESERVOIR", 769, 143);
+
+        ctx.fillStyle = "#f3c76e";
+        ctx.beginPath();
+        ctx.arc(640, 280, 10, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#355767";
+        ctx.fillRect(637, 275, 6, 10);
+        ctx.fillStyle = "#d9f4e8";
+        ctx.fillRect(588, 384, 13, 15);
+        ctx.fillStyle = "#58dce2";
+        ctx.fillRect(590, 387, 9, 8);
+      }
+
       function drawTerrain() {
         for (const ground of solids) {
           ctx.fillStyle = "#715e4e";
@@ -400,6 +484,21 @@
         ctx.fillStyle = "#5f8890";
         ctx.fillRect(355, 356, 7, 85);
         ctx.fillRect(603, 356, 7, 85);
+      }
+
+      function drawObstacles() {
+        for (const obstacle of obstacles) {
+          ctx.fillStyle = "#523c33";
+          ctx.fillRect(obstacle.x, obstacle.y, obstacle.w, obstacle.h);
+          ctx.fillStyle = "#98734e";
+          ctx.fillRect(obstacle.x + 3, obstacle.y + 3, obstacle.w - 6, obstacle.h - 6);
+          ctx.fillStyle = "#604833";
+          ctx.fillRect(obstacle.x + 5, obstacle.y + 5, 5, obstacle.h - 10);
+          ctx.fillRect(obstacle.x + obstacle.w - 10, obstacle.y + 5, 5, obstacle.h - 10);
+          ctx.fillRect(obstacle.x + 7, obstacle.y + 7, obstacle.w - 14, 4);
+          ctx.fillStyle = "#d2b37a";
+          ctx.fillRect(obstacle.x + 2, obstacle.y + 1, obstacle.w - 4, 3);
+        }
       }
 
       function drawPressureGauge() {
@@ -489,7 +588,9 @@
 
       function draw() {
         drawBackground();
+        drawTankAndPipes();
         drawTerrain();
+        drawObstacles();
         drawGoal();
         drawPlatform();
         drawPlayer();
