@@ -304,8 +304,8 @@
     ctx.moveTo(789, 258);
     ctx.lineTo(789, 280);
     ctx.lineTo(640, 280);
-    ctx.lineTo(640, 391);
-    ctx.lineTo(594, 391);
+    ctx.lineTo(640, 435);
+    ctx.lineTo(468, 435);
     ctx.stroke();
     ctx.strokeStyle = "#56c9d5";
     ctx.lineWidth = 8;
@@ -313,9 +313,16 @@
     ctx.moveTo(789, 258);
     ctx.lineTo(789, 280);
     ctx.lineTo(640, 280);
-    ctx.lineTo(640, 391);
-    ctx.lineTo(594, 391);
+    ctx.lineTo(640, 435);
+    ctx.lineTo(468, 435);
     ctx.stroke();
+    ctx.fillStyle = "#d7ffff";
+    ctx.globalAlpha = pressureRatio();
+    for (let i = 0; i < 3; i++) {
+      const flowX = 640 - ((time * 48 + i * 48) % 166);
+      ctx.fillRect(flowX, 433, 8, 3);
+    }
+    ctx.globalAlpha = 1;
 
     ctx.fillStyle = "#b4d7d9";
     roundedRect(744, 111, 121, 152, 15);
@@ -376,10 +383,6 @@
     ctx.fill();
     ctx.fillStyle = "#355767";
     ctx.fillRect(637, 275, 6, 10);
-    ctx.fillStyle = "#d9f4e8";
-    ctx.fillRect(588, 384, 13, 15);
-    ctx.fillStyle = "#58dce2";
-    ctx.fillRect(590, 387, 9, 8);
   }
 
   function drawTerrain() {
@@ -399,12 +402,60 @@
       }
     }
 
-    ctx.fillStyle = "#315d67";
-    ctx.fillRect(349, 343, 35, 115);
-    ctx.fillRect(596, 343, 35, 115);
+    ctx.fillStyle = "#294e60";
+    ctx.fillRect(394, 258, 16, 194);
+    ctx.fillRect(582, 258, 16, 194);
     ctx.fillStyle = "#5f8890";
-    ctx.fillRect(355, 356, 7, 85);
-    ctx.fillRect(603, 356, 7, 85);
+    ctx.fillRect(399, 262, 5, 186);
+    ctx.fillRect(588, 262, 5, 186);
+  }
+
+  function drawHydraulicLift() {
+    const center = platform.x + platform.w / 2;
+    const barrelTop = 408;
+    const platformBottom = platform.y + platform.h;
+    const rodTop = Math.min(platformBottom, barrelTop);
+    const rodHeight = Math.max(0, barrelTop - platformBottom);
+
+    const rod = ctx.createLinearGradient(center - 10, 0, center + 10, 0);
+    rod.addColorStop(0, "#527b89");
+    rod.addColorStop(.45, "#d9eef0");
+    rod.addColorStop(1, "#527b89");
+    ctx.fillStyle = rod;
+    ctx.fillRect(center - 10, rodTop, 20, rodHeight);
+    ctx.fillStyle = "#f1ffff";
+    ctx.fillRect(center - 2, rodTop, 4, rodHeight);
+
+    ctx.fillStyle = "#294e60";
+    roundedRect(center - 30, barrelTop, 60, 44, 7);
+    ctx.fill();
+    const barrel = ctx.createLinearGradient(center - 26, 0, center + 26, 0);
+    barrel.addColorStop(0, "#47798a");
+    barrel.addColorStop(.5, "#80aeb5");
+    barrel.addColorStop(1, "#365f71");
+    ctx.fillStyle = barrel;
+    roundedRect(center - 24, barrelTop + 4, 48, 34, 5);
+    ctx.fill();
+
+    ctx.fillStyle = "#183e52";
+    roundedRect(center + 12, barrelTop + 9, 7, 23, 3);
+    ctx.fill();
+    const fluidHeight = 19 * pressureRatio();
+    if (fluidHeight > 0) {
+      ctx.fillStyle = "#48d2df";
+      roundedRect(center + 13, barrelTop + 30 - fluidHeight, 5, fluidHeight, 2);
+      ctx.fill();
+    }
+
+    ctx.fillStyle = "#d0e7e7";
+    roundedRect(center - 38, 444, 76, 11, 4);
+    ctx.fill();
+    ctx.fillStyle = "#294e60";
+    ctx.fillRect(center - 31, 447, 6, 4);
+    ctx.fillRect(center + 25, 447, 6, 4);
+    ctx.fillStyle = "#5cdce5";
+    roundedRect(center - 35, 429, 12, 12, 3);
+    ctx.fill();
   }
 
   function drawObstacles() {
@@ -587,6 +638,7 @@
     drawBackground();
     drawTankAndPipes();
     drawTerrain();
+    drawHydraulicLift();
     drawObstacles();
     drawGoal();
     drawPlatform();
