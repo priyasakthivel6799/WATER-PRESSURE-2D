@@ -8,6 +8,7 @@
   const HEIGHT = 540;
   ctx.scale(canvas.width / WIDTH, canvas.height / HEIGHT);
   const keys = new Set();
+  const particles = [];
   const solids = [
     { x: 0, y: 450, w: 292, h: 90, kind: "shore" },
     { x: 682, y: 332, w: 278, h: 208, kind: "shore" }
@@ -21,7 +22,10 @@
     { x: 205, baseY: 450, w: 30, height: 70, phase: 0 },
     { x: 710, baseY: 332, w: 30, height: 66, phase: 1.55 }
   ];
-  const platform = { x: 416, w: 164, h: 22, low: 410, high: 260, y: 410, previousY: 410 };
+  const platform = {
+    x: 416, w: 164, h: 22, low: 410, high: 260,
+    y: 410, previousY: 410, targetY: 410
+  };
   const player = {
     x: 72, y: 407, w: 30, h: 43, vx: 0, vy: 0,
     grounded: false, riding: false, facing: 1, walkPhase: 0
@@ -84,8 +88,10 @@
     playerState = "GROUND";
     jumpBufferTimer = 0;
     coyoteTimer = 0;
+    particles.length = 0;
     platform.y = platform.low;
     platform.previousY = platform.y;
+    platform.targetY = platform.y;
     pressure = PRESSURE_MIN;
   }
 
@@ -122,6 +128,44 @@
       a.x + a.w > b.x &&
       a.y < b.y + b.h &&
       a.y + a.h > b.y;
+  }
+
+  function spawnDust(x, y, count) {
+    for (let i = 0; i < count; i++) {
+      const spread = i - (count - 1) / 2;
+      const life = .24 + (i % 3) * .04;
+      particles.push({
+        x,
+        y,
+        vx: spread * 34,
+        vy: -35 - (i % 2) * 18,
+        size: 2 + (i % 3) * .6,
+        life,
+        maxLife: life
+      });
+    }
+  }
+
+  function updateParticles(dt) {
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const particle = particles[i];
+      particle.life -= dt;
+      particle.x += particle.vx * dt;
+      particle.y += particle.vy * dt;
+      particle.vy += 120 * dt;
+      if (particle.life <= 0) particles.splice(i, 1);
+    }
+  }
+
+  function drawParticles() {
+    for (const particle of particles) {
+      ctx.globalAlpha = Math.max(0, particle.life / particle.maxLife) * .7;
+      ctx.fillStyle = "#d5eee0";
+      ctx.beginPath();
+      ctx.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
   }
 
   function keyDown(key) {
@@ -194,6 +238,7 @@
   function update(dt) {
     if (gameStatus !== GAME_STATUS.PLAYING) return;
     time += dt;
+    const wasGrounded = player.grounded;
 
     if (keys.has("ArrowUp") || keys.has("KeyE")) {
       pressure = Math.min(PRESSURE_MAX, pressure + dt * PRESSURE_BUILD_RATE);
@@ -203,7 +248,10 @@
     }
 
     platform.previousY = platform.y;
-    platform.y = platform.low - (platform.low - platform.high) * pressureRatio();
+    platform.targetY = platform.low - (platform.low - platform.high) * pressureRatio();
+    const liftEase = 1 - Math.exp(-10 * dt);
+    platform.y += (platform.targetY - platform.y) * liftEase;
+    if (Math.abs(platform.targetY - platform.y) < .05) platform.y = platform.targetY;
     if (player.riding) player.y += platform.y - platform.previousY;
 
     const left = keys.has("ArrowLeft") || keys.has("KeyA");
@@ -225,6 +273,7 @@
       ? COYOTE_TIME
       : Math.max(0, coyoteTimer - dt);
     if (jumpBufferTimer > 0 && (player.grounded || coyoteTimer > 0)) {
+      spawnDust(player.x + player.w / 2, player.y + player.h, 4);
       player.vy = JUMP_SPEED;
       player.grounded = false;
       player.riding = false;
@@ -271,6 +320,10 @@
       }
     }
 
+    if (!wasGrounded && player.grounded) {
+      spawnDust(player.x + player.w / 2, player.y + player.h, 7);
+    }
+
     if (player.grounded && Math.abs(player.vx) > 18) {
       player.walkPhase += dt * (8 + Math.abs(player.vx) * 0.035);
     }
@@ -309,6 +362,7 @@
     } else {
       status.textContent = "Reach the goal flag on the far ledge.";
     }
+    updateParticles(dt);
   }
 
   function roundedRect(x, y, w, h, radius) {
@@ -351,13 +405,38 @@
     water.addColorStop(0, "#22b6cf");
     water.addColorStop(1, "#087194");
     ctx.fillStyle = water;
-    ctx.fillRect(292, 354, 390, 186);
+    const waterline = (x) => 354 + Math.sin(x * .025 + time * 2.1) * 2.3 +
+      Math.sin(x * .06 - time * 1.3) * 1.1;
+    ctx.beginPath();
+    ctx.moveTo(292, waterline(292));
+    for (let x = 304; x < 682; x += 12) ctx.lineTo(x, waterline(x));
+    ctx.lineTo(682, waterline(682));
+    ctx.lineTo(682, 540);
+    ctx.lineTo(292, 540);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "#9af4ed";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(292, waterline(292));
+    for (let x = 304; x < 682; x += 12) ctx.lineTo(x, waterline(x));
+    ctx.lineTo(682, waterline(682));
+    ctx.stroke();
     ctx.fillStyle = "#87e8e8";
     ctx.globalAlpha = .62;
     for (let i = 0; i < 10; i++) {
       const x = ((i * 103 + time * (35 + i * 2)) % 440) + 270;
       const y = 374 + (i % 4) * 31 + Math.sin(time * 2 + i) * 4;
       ctx.fillRect(x, y, 24 + (i % 3) * 8, 2);
+    }
+    ctx.strokeStyle = "#b9ffff";
+    ctx.lineWidth = 1;
+    for (let i = 0; i < 7; i++) {
+      const x = 310 + (i * 53) % 356 + Math.sin(time * 1.7 + i) * 5;
+      const y = 520 - ((time * 26 + i * 31) % 155);
+      ctx.beginPath();
+      ctx.arc(x, y, 2 + (i % 2), 0, Math.PI * 2);
+      ctx.stroke();
     }
     ctx.globalAlpha = 1;
   }
@@ -798,6 +877,7 @@
     drawObstacles();
     drawGoal();
     drawPlatform();
+    drawParticles();
     drawPlayer();
     drawPressureGauge();
 
