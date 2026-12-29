@@ -1,0 +1,529 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Water Pressure</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+      background: #071b2b;
+      color: #e8f7ff;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-height: 100vh;
+      margin: 0;
+      display: grid;
+      place-items: center;
+      padding: 24px 14px;
+      background:
+        radial-gradient(ellipse at 50% 0%, #16415b 0, transparent 62%),
+        #071b2b;
+    }
+
+    main { width: min(100%, 980px); }
+
+    header {
+      display: flex;
+      align-items: end;
+      justify-content: space-between;
+      gap: 16px;
+      margin: 0 4px 12px;
+    }
+
+    h1 {
+      margin: 0;
+      color: #f3fbff;
+      font-size: clamp(1.6rem, 5vw, 2.5rem);
+      letter-spacing: .12em;
+      line-height: 1;
+      text-shadow: 0 3px 0 #087e9d;
+    }
+
+    .subtitle {
+      margin: 8px 0 0;
+      color: #a7d5e7;
+      font-size: .9rem;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+
+    .badge {
+      flex: none;
+      border: 1px solid #33718a;
+      border-radius: 999px;
+      padding: 7px 11px;
+      color: #8de6ed;
+      font-size: .75rem;
+      letter-spacing: .08em;
+    }
+
+    .game-frame {
+      overflow: hidden;
+      border: 2px solid #36758b;
+      border-radius: 14px;
+      background: #0b2d42;
+      box-shadow: 0 18px 55px #0008, 0 0 30px #1f9fbd22;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 16 / 9;
+      background: #102f43;
+    }
+
+    .status {
+      min-height: 34px;
+      padding: 9px 14px;
+      border-top: 1px solid #28556a;
+      color: #b8dce9;
+      font-size: .88rem;
+      text-align: center;
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 9px;
+      margin: 13px 0 0;
+    }
+
+    .controls button {
+      min-width: 48px;
+      min-height: 44px;
+      border: 1px solid #43869e;
+      border-radius: 10px;
+      background: linear-gradient(#164961, #10364d);
+      color: #e8f7ff;
+      font: inherit;
+      font-weight: 700;
+      box-shadow: 0 3px 0 #082638;
+      touch-action: none;
+      user-select: none;
+      cursor: pointer;
+    }
+
+    .controls button:active,
+    .controls button.pressed {
+      transform: translateY(2px);
+      background: #1b7189;
+      box-shadow: 0 1px 0 #082638;
+    }
+
+    .controls .pump { color: #78e2ed; }
+    .controls .jump { min-width: 88px; }
+
+    .help {
+      margin: 11px 0 0;
+      color: #9dc4d3;
+      font-size: .83rem;
+      line-height: 1.5;
+      text-align: center;
+    }
+
+    kbd {
+      border: 1px solid #3b6b7e;
+      border-radius: 4px;
+      padding: 1px 5px;
+      background: #102f43;
+      color: #d7f3fa;
+      font: inherit;
+      font-size: .78rem;
+    }
+
+    @media (max-width: 540px) {
+      body { padding: 17px 9px; }
+      header { align-items: start; }
+      .badge { display: none; }
+      .controls { gap: 7px; }
+      .controls button { min-width: 43px; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div>
+        <h1>WATER PRESSURE</h1>
+        <p class="subtitle">A pressure-powered platform puzzle</p>
+      </div>
+      <span class="badge">PUZZLE PLATFORMER</span>
+    </header>
+
+    <section class="game-frame" aria-label="Water Pressure game">
+      <canvas id="game" width="960" height="540" aria-label="Use water pressure to move the platform and reach the exit"></canvas>
+      <div id="status" class="status" aria-live="polite">Reach the exit on the far ledge.</div>
+    </section>
+
+    <div class="controls" aria-label="Touch controls">
+      <button type="button" data-key="ArrowLeft" aria-label="Move left">◀</button>
+      <button type="button" data-key="ArrowRight" aria-label="Move right">▶</button>
+      <button type="button" data-key="Space" class="jump" aria-label="Jump">JUMP</button>
+      <button type="button" data-key="ArrowDown" class="pump" aria-label="Release water pressure">PRESSURE −</button>
+      <button type="button" data-key="ArrowUp" class="pump" aria-label="Increase water pressure">PRESSURE +</button>
+      <button type="button" data-key="KeyR" aria-label="Restart level">↻</button>
+    </div>
+
+    <p class="help">
+      Move with <kbd>A</kbd>/<kbd>D</kbd> or <kbd>←</kbd>/<kbd>→</kbd> · Jump with <kbd>Space</kbd> ·
+      Hold <kbd>W</kbd>/<kbd>↑</kbd> to build pressure and raise the platform; <kbd>S</kbd>/<kbd>↓</kbd> lowers it.
+      Reach the glowing exit!
+    </p>
+  </main>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const canvas = document.querySelector("#game");
+      const ctx = canvas.getContext("2d");
+      const status = document.querySelector("#status");
+      const WIDTH = canvas.width;
+      const HEIGHT = canvas.height;
+      const keys = new Set();
+      const solids = [
+        { x: 0, y: 450, w: 292, h: 90, kind: "shore" },
+        { x: 682, y: 332, w: 278, h: 208, kind: "shore" }
+      ];
+      const platform = { x: 416, w: 164, h: 22, low: 410, high: 260, y: 410, previousY: 410 };
+      const player = { x: 72, y: 407, w: 25, h: 43, vx: 0, vy: 0, grounded: false, riding: false };
+      const goal = { x: 887, y: 272, w: 38, h: 60 };
+      let pressure = 0;
+      let won = false;
+      let jumpQueued = false;
+      let lastTime = 0;
+      let time = 0;
+
+      function reset() {
+        player.x = 72;
+        player.y = 407;
+        player.vx = 0;
+        player.vy = 0;
+        player.grounded = false;
+        player.riding = false;
+        platform.y = platform.low;
+        platform.previousY = platform.y;
+        pressure = 0;
+        won = false;
+        status.textContent = "Reach the exit on the far ledge.";
+      }
+
+      function keyDown(key) {
+        keys.add(key);
+        if (key === "Space" && !keys.has("Space:held")) {
+          jumpQueued = true;
+          keys.add("Space:held");
+        }
+        if (key === "KeyR") reset();
+      }
+
+      function keyUp(key) {
+        keys.delete(key);
+        if (key === "Space") keys.delete("Space:held");
+      }
+
+      window.addEventListener("keydown", (event) => {
+        if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space"].includes(event.code)) event.preventDefault();
+        keyDown(event.code);
+      });
+      window.addEventListener("keyup", (event) => keyUp(event.code));
+      window.addEventListener("blur", () => keys.clear());
+
+      document.querySelectorAll(".controls button").forEach((button) => {
+        const key = button.dataset.key;
+        const release = () => {
+          keyUp(key);
+          button.classList.remove("pressed");
+        };
+        button.addEventListener("pointerdown", (event) => {
+          event.preventDefault();
+          button.setPointerCapture(event.pointerId);
+          button.classList.add("pressed");
+          keyDown(key);
+        });
+        button.addEventListener("pointerup", release);
+        button.addEventListener("pointercancel", release);
+        button.addEventListener("lostpointercapture", release);
+      });
+
+      function update(dt) {
+        time += dt;
+        if (won) return;
+
+        if (keys.has("ArrowUp") || keys.has("KeyW")) pressure = Math.min(1, pressure + dt * 0.48);
+        if (keys.has("ArrowDown") || keys.has("KeyS")) pressure = Math.max(0, pressure - dt * 0.58);
+
+        platform.previousY = platform.y;
+        platform.y = platform.low - (platform.low - platform.high) * pressure;
+        if (player.riding) player.y += platform.y - platform.previousY;
+
+        const left = keys.has("ArrowLeft") || keys.has("KeyA");
+        const right = keys.has("ArrowRight") || keys.has("KeyD");
+        const direction = Number(right) - Number(left);
+        const acceleration = player.grounded ? 1900 : 1250;
+        const maxSpeed = 255;
+        if (direction) {
+          player.vx += direction * acceleration * dt;
+          player.vx = Math.max(-maxSpeed, Math.min(maxSpeed, player.vx));
+        } else {
+          const friction = player.grounded ? 2100 : 460;
+          player.vx += Math.sign(player.vx) * -Math.min(Math.abs(player.vx), friction * dt);
+        }
+
+        if (jumpQueued && player.grounded) {
+          player.vy = -425;
+          player.grounded = false;
+          player.riding = false;
+        }
+        jumpQueued = false;
+
+        player.x += player.vx * dt;
+        player.x = Math.max(0, Math.min(WIDTH - player.w, player.x));
+        const oldBottom = player.y + player.h;
+        player.vy = Math.min(680, player.vy + 1120 * dt);
+        player.y += player.vy * dt;
+        player.grounded = false;
+        player.riding = false;
+
+        const surfaces = solids.concat([{ x: platform.x, y: platform.y, w: platform.w, h: platform.h, kind: "platform" }]);
+        for (const surface of surfaces) {
+          const overlapsX = player.x + player.w > surface.x && player.x < surface.x + surface.w;
+          const newBottom = player.y + player.h;
+          if (overlapsX && player.vy >= 0 && oldBottom <= surface.y + 5 && newBottom >= surface.y) {
+            player.y = surface.y - player.h;
+            player.vy = 0;
+            player.grounded = true;
+            player.riding = surface.kind === "platform";
+          }
+        }
+
+        if (player.y > HEIGHT + 80) {
+          reset();
+          status.textContent = "Back to the start—build pressure and try again.";
+        }
+
+        const touchesGoal = player.x + player.w > goal.x && player.x < goal.x + goal.w &&
+          player.y + player.h > goal.y && player.y < goal.y + goal.h;
+        if (touchesGoal) {
+          won = true;
+          status.textContent = "You made it! Press R or ↻ to play again.";
+        } else if (player.riding) {
+          status.textContent = pressure > 0.78
+            ? "Platform raised—jump for the far ledge!"
+            : "You're on the platform. Keep building pressure to rise.";
+        } else if (player.x > 292 && player.x < 682 && player.y > 320) {
+          status.textContent = "Careful—the water is below! Adjust pressure while you ride.";
+        } else if (!won) {
+          status.textContent = "Reach the exit on the far ledge.";
+        }
+      }
+
+      function roundedRect(x, y, w, h, radius) {
+        ctx.beginPath();
+        ctx.roundRect(x, y, w, h, radius);
+      }
+
+      function drawBackground() {
+        const sky = ctx.createLinearGradient(0, 0, 0, HEIGHT);
+        sky.addColorStop(0, "#123a52");
+        sky.addColorStop(.58, "#1a5268");
+        sky.addColorStop(1, "#0b3145");
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+        ctx.fillStyle = "#b5eff0";
+        ctx.globalAlpha = .8;
+        ctx.beginPath();
+        ctx.arc(790, 91, 31, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+
+        ctx.fillStyle = "#20536a";
+        ctx.beginPath();
+        ctx.moveTo(0, 342);
+        ctx.lineTo(132, 212);
+        ctx.lineTo(257, 342);
+        ctx.lineTo(363, 235);
+        ctx.lineTo(487, 350);
+        ctx.lineTo(624, 224);
+        ctx.lineTo(760, 350);
+        ctx.lineTo(871, 248);
+        ctx.lineTo(960, 337);
+        ctx.lineTo(960, 450);
+        ctx.lineTo(0, 450);
+        ctx.closePath();
+        ctx.fill();
+
+        const water = ctx.createLinearGradient(0, 354, 0, 540);
+        water.addColorStop(0, "#22b6cf");
+        water.addColorStop(1, "#087194");
+        ctx.fillStyle = water;
+        ctx.fillRect(292, 354, 390, 186);
+        ctx.fillStyle = "#87e8e8";
+        ctx.globalAlpha = .62;
+        for (let i = 0; i < 10; i++) {
+          const x = ((i * 103 + time * (35 + i * 2)) % 440) + 270;
+          const y = 374 + (i % 4) * 31 + Math.sin(time * 2 + i) * 4;
+          ctx.fillRect(x, y, 24 + (i % 3) * 8, 2);
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      function drawTerrain() {
+        for (const ground of solids) {
+          ctx.fillStyle = "#715e4e";
+          ctx.fillRect(ground.x, ground.y, ground.w, ground.h);
+          ctx.fillStyle = "#b3a078";
+          ctx.fillRect(ground.x, ground.y, ground.w, 10);
+          ctx.fillStyle = "#8b795f";
+          for (let x = ground.x + 14; x < ground.x + ground.w; x += 38) {
+            ctx.fillRect(x, ground.y + 27 + (x % 3) * 6, 15, 5);
+            ctx.fillRect(x + 13, ground.y + 63, 8, 4);
+          }
+          ctx.fillStyle = "#61c5a5";
+          for (let x = ground.x + 8; x < ground.x + ground.w; x += 28) {
+            ctx.fillRect(x, ground.y - 3, 10, 4);
+          }
+        }
+
+        ctx.fillStyle = "#315d67";
+        ctx.fillRect(349, 343, 35, 115);
+        ctx.fillRect(596, 343, 35, 115);
+        ctx.fillStyle = "#5f8890";
+        ctx.fillRect(355, 356, 7, 85);
+        ctx.fillRect(603, 356, 7, 85);
+      }
+
+      function drawPressureGauge() {
+        ctx.fillStyle = "#092537cc";
+        roundedRect(22, 20, 244, 83, 12);
+        ctx.fill();
+        ctx.strokeStyle = "#77cfdd";
+        ctx.lineWidth = 2;
+        roundedRect(22, 20, 244, 83, 12);
+        ctx.stroke();
+        ctx.fillStyle = "#e7faff";
+        ctx.font = "bold 14px Trebuchet MS, sans-serif";
+        ctx.fillText("WATER PRESSURE", 38, 45);
+        ctx.fillStyle = "#214b5e";
+        roundedRect(38, 58, 210, 17, 7);
+        ctx.fill();
+        const fill = ctx.createLinearGradient(38, 0, 248, 0);
+        fill.addColorStop(0, "#35d6dd");
+        fill.addColorStop(1, "#a9fae7");
+        ctx.fillStyle = fill;
+        roundedRect(38, 58, 210 * pressure, 17, 7);
+        ctx.fill();
+        ctx.fillStyle = "#b2d8e2";
+        ctx.font = "12px Trebuchet MS, sans-serif";
+        ctx.fillText("HOLD ↑ TO PUMP", 38, 91);
+        ctx.fillText(`${Math.round(pressure * 100)}%`, 210, 91);
+      }
+
+      function drawPlatform() {
+        ctx.fillStyle = "#2b6e80";
+        ctx.fillRect(platform.x + 12, platform.y + platform.h, platform.w - 24, 12);
+        ctx.fillStyle = "#d4b87b";
+        roundedRect(platform.x, platform.y, platform.w, platform.h, 5);
+        ctx.fill();
+        ctx.fillStyle = "#eff0bf";
+        roundedRect(platform.x + 4, platform.y + 2, platform.w - 8, 5, 3);
+        ctx.fill();
+        ctx.fillStyle = "#478b90";
+        for (let x = platform.x + 18; x < platform.x + platform.w - 8; x += 30) {
+          ctx.fillRect(x, platform.y + 12, 12, 5);
+        }
+
+        ctx.fillStyle = "#66e2e8";
+        ctx.globalAlpha = .45 + pressure * .35;
+        ctx.beginPath();
+        ctx.ellipse(platform.x + platform.w / 2, platform.y + 37, 45, 9 + Math.sin(time * 5) * 2, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+
+      function drawPlayer() {
+        const x = player.x;
+        const y = player.y;
+        ctx.fillStyle = "#102a36";
+        roundedRect(x + 2, y + 6, player.w - 4, player.h - 6, 8);
+        ctx.fill();
+        ctx.fillStyle = "#f3b77b";
+        roundedRect(x + 4, y, player.w - 8, 19, 7);
+        ctx.fill();
+        ctx.fillStyle = "#e6f4f1";
+        roundedRect(x, y + 16, player.w, 23, 6);
+        ctx.fill();
+        ctx.fillStyle = "#087e91";
+        ctx.fillRect(x + 3, y + 34, 8, 9);
+        ctx.fillRect(x + 14, y + 34, 8, 9);
+        ctx.fillStyle = "#17394b";
+        ctx.fillRect(x + (player.vx < 0 ? 6 : 14), y + 7, 3, 4);
+      }
+
+      function drawGoal() {
+        const pulse = .65 + Math.sin(time * 4) * .2;
+        ctx.globalAlpha = pulse;
+        ctx.fillStyle = "#67ffce";
+        ctx.shadowColor = "#62ffd0";
+        ctx.shadowBlur = 22;
+        roundedRect(goal.x, goal.y, goal.w, goal.h, 16);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = "#123e4a";
+        roundedRect(goal.x + 8, goal.y + 8, goal.w - 16, goal.h - 8, 11);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = "#d0fff0";
+        ctx.font = "bold 11px Trebuchet MS, sans-serif";
+        ctx.fillText("EXIT", goal.x + 8, goal.y - 9);
+      }
+
+      function draw() {
+        drawBackground();
+        drawTerrain();
+        drawGoal();
+        drawPlatform();
+        drawPlayer();
+        drawPressureGauge();
+
+        if (won) {
+          ctx.fillStyle = "#062537cc";
+          roundedRect(281, 184, 398, 120, 18);
+          ctx.fill();
+          ctx.strokeStyle = "#6bedd9";
+          ctx.lineWidth = 2;
+          roundedRect(281, 184, 398, 120, 18);
+          ctx.stroke();
+          ctx.textAlign = "center";
+          ctx.fillStyle = "#a8ffe5";
+          ctx.font = "bold 31px Trebuchet MS, sans-serif";
+          ctx.fillText("PRESSURE RELEASED!", WIDTH / 2, 232);
+          ctx.fillStyle = "#e5f8ff";
+          ctx.font = "16px Trebuchet MS, sans-serif";
+          ctx.fillText("You found your way to safety.", WIDTH / 2, 266);
+          ctx.textAlign = "start";
+        }
+      }
+
+      function frame(now) {
+        const dt = Math.min((now - lastTime) / 1000 || 0, 1 / 30);
+        lastTime = now;
+        update(dt);
+        draw();
+        requestAnimationFrame(frame);
+      }
+
+      requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>
