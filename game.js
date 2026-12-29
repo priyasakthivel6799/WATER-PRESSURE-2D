@@ -66,6 +66,81 @@
   let coyoteTimer = 0;
   let lastTime = 0;
   let time = 0;
+  let audioContext = null;
+  let liftSound = null;
+
+  function getAudioContext() {
+    const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextConstructor) return null;
+    if (!audioContext) audioContext = new AudioContextConstructor();
+    if (audioContext.state === "suspended") audioContext.resume();
+    return audioContext;
+  }
+
+  function playTone(startFrequency, endFrequency, duration, delay = 0, waveform = "sine", volume = .03) {
+    const audio = getAudioContext();
+    if (!audio) return;
+
+    const start = audio.currentTime + delay;
+    const end = start + duration;
+    const oscillator = audio.createOscillator();
+    const gain = audio.createGain();
+    oscillator.type = waveform;
+    oscillator.frequency.setValueAtTime(startFrequency, start);
+    oscillator.frequency.exponentialRampToValueAtTime(endFrequency, end);
+    gain.gain.setValueAtTime(.0001, start);
+    gain.gain.linearRampToValueAtTime(volume, start + Math.min(.02, duration * .25));
+    gain.gain.exponentialRampToValueAtTime(.0001, end);
+    oscillator.connect(gain);
+    gain.connect(audio.destination);
+    oscillator.start(start);
+    oscillator.stop(end + .02);
+  }
+
+  function playJumpSound() {
+    playTone(260, 570, .16, 0, "triangle", .035);
+  }
+
+  function playPressureSound(building) {
+    if (building) playTone(170, 300, .18, 0, "sine", .025);
+    else playTone(290, 145, .2, 0, "triangle", .025);
+  }
+
+  function setLiftSound(playing) {
+    if (playing && !liftSound) {
+      const audio = getAudioContext();
+      if (!audio) return;
+      const oscillator = audio.createOscillator();
+      const filter = audio.createBiquadFilter();
+      const gain = audio.createGain();
+      const now = audio.currentTime;
+      oscillator.type = "triangle";
+      oscillator.frequency.setValueAtTime(78, now);
+      filter.type = "lowpass";
+      filter.frequency.setValueAtTime(220, now);
+      gain.gain.setValueAtTime(.0001, now);
+      gain.gain.exponentialRampToValueAtTime(.012, now + .08);
+      oscillator.connect(filter);
+      filter.connect(gain);
+      gain.connect(audio.destination);
+      oscillator.start(now);
+      liftSound = { oscillator, gain };
+    } else if (!playing && liftSound) {
+      const audio = audioContext;
+      const sound = liftSound;
+      liftSound = null;
+      const now = audio.currentTime;
+      sound.gain.gain.cancelScheduledValues(now);
+      sound.gain.gain.setTargetAtTime(.0001, now, .035);
+      sound.oscillator.stop(now + .18);
+    }
+  }
+
+  function playWinSound() {
+    playTone(440, 660, .2, 0, "sine", .04);
+    playTone(554, 830, .22, .13, "sine", .04);
+    playTone(659, 990, .36, .27, "sine", .045);
+  }
 
   function pressureRatio() {
     return pressure / PRESSURE_MAX;
@@ -76,6 +151,7 @@
   }
 
   function resetPlayer() {
+    setLiftSound(false);
     keys.clear();
     player.x = 72;
     player.y = 407;
@@ -104,6 +180,7 @@
   }
 
   function endGame(reason) {
+    setLiftSound(false);
     gameStatus = GAME_STATUS.GAME_OVER;
     gameOverReason = reason;
     playerState = "LOST";
@@ -175,6 +252,7 @@
     }
     if (key === "KeyP") {
       if (gameStatus === GAME_STATUS.PLAYING) {
+        setLiftSound(false);
         gameStatus = GAME_STATUS.PAUSED;
         keys.clear();
         jumpBufferTimer = 0;
@@ -187,7 +265,13 @@
     }
     if (gameStatus !== GAME_STATUS.PLAYING) return;
 
+    const alreadyPressed = keys.has(key);
     keys.add(key);
+    if (!alreadyPressed) {
+      getAudioContext();
+      if (key === "KeyE" || key === "ArrowUp") playPressureSound(true);
+      if (key === "KeyQ" || key === "ArrowDown") playPressureSound(false);
+    }
     if (key === "Space" && !keys.has("Space:held")) {
       jumpBufferTimer = JUMP_BUFFER_TIME;
       keys.add("Space:held");
@@ -216,6 +300,7 @@
   window.addEventListener("blur", () => {
     keys.clear();
     jumpBufferTimer = 0;
+    setLiftSound(false);
   });
 
   document.querySelectorAll(".controls button").forEach((button) => {
@@ -252,6 +337,7 @@
     const liftEase = 1 - Math.exp(-10 * dt);
     platform.y += (platform.targetY - platform.y) * liftEase;
     if (Math.abs(platform.targetY - platform.y) < .05) platform.y = platform.targetY;
+    setLiftSound(Math.abs(platform.y - platform.previousY) > .08);
     if (player.riding) player.y += platform.y - platform.previousY;
 
     const left = keys.has("ArrowLeft") || keys.has("KeyA");
@@ -274,6 +360,7 @@
       : Math.max(0, coyoteTimer - dt);
     if (jumpBufferTimer > 0 && (player.grounded || coyoteTimer > 0)) {
       spawnDust(player.x + player.w / 2, player.y + player.h, 4);
+      playJumpSound();
       player.vy = JUMP_SPEED;
       player.grounded = false;
       player.riding = false;
@@ -349,10 +436,12 @@
 
     const touchesGoal = rectanglesOverlap(player, goal);
     if (touchesGoal) {
+      setLiftSound(false);
       gameStatus = GAME_STATUS.COMPLETED;
       playerState = "GOAL";
       keys.clear();
       status.textContent = "Level completed! Press R or ↻ to play again.";
+      playWinSound();
     } else if (player.riding) {
       status.textContent = pressure >= PLATFORM_READY_PRESSURE
         ? "Platform raised—walk or jump to the far ledge!"
