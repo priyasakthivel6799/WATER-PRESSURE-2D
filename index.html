@@ -74,7 +74,7 @@
       display: block;
       width: 100%;
       height: auto;
-      aspect-ratio: 16 / 9;
+      aspect-ratio: 45 / 26;
       background: #102f43;
     }
 
@@ -159,7 +159,7 @@
     </header>
 
     <section class="game-frame" aria-label="Water Pressure game">
-      <canvas id="game" width="960" height="540" aria-label="Use water pressure to move the platform and reach the exit"></canvas>
+      <canvas id="game" width="900" height="520" aria-label="Use water pressure to move the platform and reach the exit"></canvas>
       <div id="status" class="status" aria-live="polite">Reach the exit on the far ledge.</div>
     </section>
 
@@ -186,8 +186,9 @@
       const canvas = document.querySelector("#game");
       const ctx = canvas.getContext("2d");
       const status = document.querySelector("#status");
-      const WIDTH = canvas.width;
-      const HEIGHT = canvas.height;
+      const WIDTH = 960;
+      const HEIGHT = 540;
+      ctx.scale(canvas.width / WIDTH, canvas.height / HEIGHT);
       const keys = new Set();
       const solids = [
         { x: 0, y: 450, w: 292, h: 90, kind: "shore" },
