@@ -567,43 +567,48 @@
 
   function drawPressureGauge() {
     ctx.fillStyle = "#092537cc";
-    roundedRect(22, 20, 284, 105, 12);
+    roundedRect(22, 20, 350, 132, 12);
     ctx.fill();
     ctx.strokeStyle = "#77cfdd";
     ctx.lineWidth = 2;
-    roundedRect(22, 20, 284, 105, 12);
+    roundedRect(22, 20, 350, 132, 12);
     ctx.stroke();
     ctx.fillStyle = "#e7faff";
     ctx.font = "bold 14px Trebuchet MS, sans-serif";
     ctx.fillText("WATER PRESSURE", 38, 45);
     ctx.textAlign = "right";
-    ctx.fillText(`${pressurePercent()}%`, 248, 45);
+    ctx.fillText(`${pressurePercent()}%`, 354, 45);
     ctx.textAlign = "start";
     ctx.fillStyle = "#214b5e";
-    roundedRect(38, 58, 210, 17, 7);
+    roundedRect(38, 58, 316, 17, 7);
     ctx.fill();
-    const fill = ctx.createLinearGradient(38, 0, 248, 0);
+    const fill = ctx.createLinearGradient(38, 0, 354, 0);
     fill.addColorStop(0, "#35d6dd");
     fill.addColorStop(1, "#a9fae7");
     ctx.fillStyle = fill;
-    roundedRect(38, 58, 210 * pressureRatio(), 17, 7);
+    roundedRect(38, 58, 316 * pressureRatio(), 17, 7);
     ctx.fill();
     ctx.fillStyle = "#09253799";
     for (let i = 0; i <= 4; i++) {
-      ctx.fillRect(38 + 52.5 * i, 58, 1, 17);
+      ctx.fillRect(38 + 79 * i, 58, 1, 17);
     }
     ctx.fillStyle = "#b2d8e2";
     ctx.font = "11px Trebuchet MS, sans-serif";
     ctx.fillText(`${PRESSURE_MIN}%`, 38, 91);
     ctx.textAlign = "center";
-    ctx.fillText("E/↑ PUMP · Q/↓ RELEASE", 143, 91);
+    ctx.fillText("E/↑ PUMP · Q/↓ RELEASE", 196, 91);
     ctx.textAlign = "right";
-    ctx.fillText(`${PRESSURE_MAX}%`, 248, 91);
+    ctx.fillText(`${PRESSURE_MAX}%`, 354, 91);
     ctx.textAlign = "start";
     ctx.fillStyle = "#e7faff";
     ctx.font = "bold 11px Trebuchet MS, sans-serif";
     ctx.fillText(`LIVES: ${lives}`, 38, 112);
     ctx.fillText(`PLAYER: ${playerState}`, 132, 112);
+    ctx.font = "bold 10px Trebuchet MS, sans-serif";
+    ctx.fillText(`PLATFORM HEIGHT: ${Math.round(platform.low - platform.y)} / ${platform.low - platform.high}px`, 38, 137);
+    ctx.textAlign = "right";
+    ctx.fillText(`STATUS: ${won ? "COMPLETED" : gameOver ? "GAME OVER" : "PLAYING"}`, 354, 137);
+    ctx.textAlign = "start";
   }
 
   function drawPlatform() {
