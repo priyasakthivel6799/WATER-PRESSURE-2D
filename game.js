@@ -32,6 +32,18 @@
   const PRESSURE_BUILD_RATE = 48;
   const PRESSURE_RELEASE_RATE = 58;
   const PLATFORM_READY_PRESSURE = 78;
+  const GAME_STATUS = {
+    PLAYING: "playing",
+    PAUSED: "paused",
+    GAME_OVER: "game-over",
+    COMPLETED: "level-completed"
+  };
+  const GAME_STATUS_LABELS = {
+    [GAME_STATUS.PLAYING]: "PLAYING",
+    [GAME_STATUS.PAUSED]: "PAUSED",
+    [GAME_STATUS.GAME_OVER]: "GAME OVER",
+    [GAME_STATUS.COMPLETED]: "LEVEL COMPLETED"
+  };
   const HAZARD_CYCLE = 3.4;
   const HAZARD_ACTIVE_TIME = 1.35;
   const JUMP_BUFFER_TIME = 0.14;
@@ -44,8 +56,7 @@
   let pressure = PRESSURE_MIN;
   let lives = 3;
   let playerState = "GROUND";
-  let won = false;
-  let gameOver = false;
+  let gameStatus = GAME_STATUS.PLAYING;
   let gameOverReason = "";
   let jumpBufferTimer = 0;
   let coyoteTimer = 0;
@@ -61,6 +72,7 @@
   }
 
   function resetPlayer() {
+    keys.clear();
     player.x = 72;
     player.y = 407;
     player.vx = 0;
@@ -80,16 +92,17 @@
   function reset() {
     resetPlayer();
     lives = 3;
-    won = false;
-    gameOver = false;
+    gameStatus = GAME_STATUS.PLAYING;
     gameOverReason = "";
     status.textContent = "Reach the goal flag on the far ledge.";
   }
 
   function endGame(reason) {
-    gameOver = true;
+    gameStatus = GAME_STATUS.GAME_OVER;
     gameOverReason = reason;
     playerState = "LOST";
+    keys.clear();
+    jumpBufferTimer = 0;
     status.textContent = `${reason} Press R or ↻ to try again.`;
   }
 
@@ -112,12 +125,29 @@
   }
 
   function keyDown(key) {
+    if (key === "KeyR") {
+      reset();
+      return;
+    }
+    if (key === "KeyP") {
+      if (gameStatus === GAME_STATUS.PLAYING) {
+        gameStatus = GAME_STATUS.PAUSED;
+        keys.clear();
+        jumpBufferTimer = 0;
+        status.textContent = "Game paused. Press P or ↻ to resume.";
+      } else if (gameStatus === GAME_STATUS.PAUSED) {
+        gameStatus = GAME_STATUS.PLAYING;
+        status.textContent = "Game resumed.";
+      }
+      return;
+    }
+    if (gameStatus !== GAME_STATUS.PLAYING) return;
+
     keys.add(key);
     if (key === "Space" && !keys.has("Space:held")) {
       jumpBufferTimer = JUMP_BUFFER_TIME;
       keys.add("Space:held");
     }
-    if (key === "KeyR") reset();
   }
 
   function keyUp(key) {
@@ -134,6 +164,7 @@
 
   window.addEventListener("keydown", (event) => {
     const key = keyboardCode(event);
+    if (key === "KeyP" && event.repeat) return;
     if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space"].includes(key)) event.preventDefault();
     keyDown(key);
   });
@@ -161,8 +192,8 @@
   });
 
   function update(dt) {
+    if (gameStatus !== GAME_STATUS.PLAYING) return;
     time += dt;
-    if (won || gameOver) return;
 
     if (keys.has("ArrowUp") || keys.has("KeyE")) {
       pressure = Math.min(PRESSURE_MAX, pressure + dt * PRESSURE_BUILD_RATE);
@@ -265,8 +296,9 @@
 
     const touchesGoal = rectanglesOverlap(player, goal);
     if (touchesGoal) {
-      won = true;
+      gameStatus = GAME_STATUS.COMPLETED;
       playerState = "GOAL";
+      keys.clear();
       status.textContent = "Level completed! Press R or ↻ to play again.";
     } else if (player.riding) {
       status.textContent = pressure >= PLATFORM_READY_PRESSURE
@@ -607,7 +639,7 @@
     ctx.font = "bold 10px Trebuchet MS, sans-serif";
     ctx.fillText(`PLATFORM HEIGHT: ${Math.round(platform.low - platform.y)} / ${platform.low - platform.high}px`, 38, 137);
     ctx.textAlign = "right";
-    ctx.fillText(`STATUS: ${won ? "COMPLETED" : gameOver ? "GAME OVER" : "PLAYING"}`, 354, 137);
+    ctx.fillText(`STATUS: ${GAME_STATUS_LABELS[gameStatus]}`, 354, 137);
     ctx.textAlign = "start";
   }
 
@@ -769,22 +801,30 @@
     drawPlayer();
     drawPressureGauge();
 
-    if (won || gameOver) {
+    if (gameStatus !== GAME_STATUS.PLAYING) {
+      const completed = gameStatus === GAME_STATUS.COMPLETED;
+      const paused = gameStatus === GAME_STATUS.PAUSED;
       ctx.fillStyle = "#062537cc";
       roundedRect(281, 184, 398, 120, 18);
       ctx.fill();
-      ctx.strokeStyle = "#6bedd9";
+      ctx.strokeStyle = paused ? "#75e5f3" : "#6bedd9";
       ctx.lineWidth = 2;
       roundedRect(281, 184, 398, 120, 18);
       ctx.stroke();
       ctx.textAlign = "center";
-      ctx.fillStyle = won ? "#a8ffe5" : "#ffd2a8";
+      ctx.fillStyle = completed ? "#a8ffe5" : paused ? "#a8e8f4" : "#ffd2a8";
       ctx.font = "bold 31px Trebuchet MS, sans-serif";
-      ctx.fillText(won ? "LEVEL COMPLETED!" : "GAME OVER", WIDTH / 2, 232);
+      ctx.fillText(
+        completed ? "LEVEL COMPLETED!" : paused ? "PAUSED" : "GAME OVER",
+        WIDTH / 2,
+        232
+      );
       ctx.fillStyle = "#e5f8ff";
       ctx.font = "16px Trebuchet MS, sans-serif";
       ctx.fillText(
-        won ? "You reached the goal flag." : `${gameOverReason} Press R or ↻ to try again.`,
+        completed
+          ? "You reached the goal flag."
+          : paused ? "Press P or ↻ to resume." : `${gameOverReason} Press R or ↻ to try again.`,
         WIDTH / 2,
         266
       );
