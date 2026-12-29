@@ -131,10 +131,10 @@
     time += dt;
     if (won || gameOver) return;
 
-    if (keys.has("ArrowUp") || keys.has("KeyW")) {
+    if (keys.has("ArrowUp") || keys.has("KeyE")) {
       pressure = Math.min(PRESSURE_MAX, pressure + dt * PRESSURE_BUILD_RATE);
     }
-    if (keys.has("ArrowDown") || keys.has("KeyS")) {
+    if (keys.has("ArrowDown") || keys.has("KeyQ")) {
       pressure = Math.max(PRESSURE_MIN, pressure - dt * PRESSURE_RELEASE_RATE);
     }
 
@@ -453,7 +453,7 @@
     ctx.font = "11px Trebuchet MS, sans-serif";
     ctx.fillText(`${PRESSURE_MIN}%`, 38, 91);
     ctx.textAlign = "center";
-    ctx.fillText("W/↑ PUMP · S/↓ RELEASE", 143, 91);
+    ctx.fillText("E/↑ PUMP · Q/↓ RELEASE", 143, 91);
     ctx.textAlign = "right";
     ctx.fillText(`${PRESSURE_MAX}%`, 248, 91);
     ctx.textAlign = "start";
