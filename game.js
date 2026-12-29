@@ -17,6 +17,10 @@
     { x: 814, y: 306, w: 34, h: 26, kind: "crate" },
     { x: 850, y: 285, w: 26, h: 47, kind: "crate" }
   ];
+  const hazards = [
+    { x: 205, baseY: 450, w: 30, height: 70, phase: 0 },
+    { x: 710, baseY: 332, w: 30, height: 66, phase: 1.55 }
+  ];
   const platform = { x: 416, w: 164, h: 22, low: 410, high: 260, y: 410, previousY: 410 };
   const player = {
     x: 72, y: 407, w: 30, h: 43, vx: 0, vy: 0,
@@ -28,6 +32,8 @@
   const PRESSURE_BUILD_RATE = 48;
   const PRESSURE_RELEASE_RATE = 58;
   const PLATFORM_READY_PRESSURE = 78;
+  const HAZARD_CYCLE = 3.4;
+  const HAZARD_ACTIVE_TIME = 1.35;
   const JUMP_BUFFER_TIME = 0.14;
   const COYOTE_TIME = 0.11;
   const JUMP_SPEED = -500;
@@ -76,6 +82,19 @@
     won = false;
     gameOver = false;
     status.textContent = "Reach the exit on the far ledge.";
+  }
+
+  function loseLife(reason) {
+    lives = Math.max(0, lives - 1);
+    if (lives === 0) {
+      gameOver = true;
+      playerState = "LOST";
+      status.textContent = "Out of lives. Press R or ↻ to try again.";
+      return;
+    }
+
+    resetPlayer();
+    status.textContent = `${reason} ${lives} lives left—try again.`;
   }
 
   function rectanglesOverlap(a, b) {
@@ -219,16 +238,22 @@
     }
 
     if (player.y > HEIGHT + 80) {
-      lives -= 1;
-      if (lives === 0) {
-        gameOver = true;
-        playerState = "LOST";
-        status.textContent = "Out of lives. Press R or ↻ to try again.";
+      loseLife("You fell.");
+      return;
+    }
+
+    for (const hazard of hazards) {
+      const active = (time + hazard.phase) % HAZARD_CYCLE < HAZARD_ACTIVE_TIME;
+      const hitbox = {
+        x: hazard.x + 4,
+        y: hazard.baseY - hazard.height,
+        w: hazard.w - 8,
+        h: hazard.height
+      };
+      if (active && rectanglesOverlap(player, hitbox)) {
+        loseLife("Steam vent hit!");
         return;
       }
-      resetPlayer();
-      status.textContent = `Splash! ${lives} lives left—try again.`;
-      return;
     }
 
     const touchesGoal = player.x + player.w > goal.x && player.x < goal.x + goal.w &&
@@ -412,6 +437,63 @@
     ctx.fillStyle = "#5f8890";
     ctx.fillRect(399, 262, 5, 186);
     ctx.fillRect(588, 262, 5, 186);
+  }
+
+  function drawHazards() {
+    for (const hazard of hazards) {
+      const active = (time + hazard.phase) % HAZARD_CYCLE < HAZARD_ACTIVE_TIME;
+      if (active) {
+        const flicker = .65 + Math.sin(time * 21 + hazard.phase) * .12;
+        ctx.globalAlpha = flicker;
+        ctx.fillStyle = "#ff7853";
+        ctx.beginPath();
+        ctx.moveTo(hazard.x + 3, hazard.baseY - 7);
+        ctx.quadraticCurveTo(
+          hazard.x - 1,
+          hazard.baseY - hazard.height * .45,
+          hazard.x + hazard.w * .38,
+          hazard.baseY - hazard.height
+        );
+        ctx.quadraticCurveTo(
+          hazard.x + hazard.w * .65,
+          hazard.baseY - hazard.height * .62,
+          hazard.x + hazard.w - 3,
+          hazard.baseY - 7
+        );
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.globalAlpha = .8;
+        ctx.fillStyle = "#d5ffff";
+        ctx.beginPath();
+        ctx.moveTo(hazard.x + 11, hazard.baseY - 8);
+        ctx.quadraticCurveTo(
+          hazard.x + 7,
+          hazard.baseY - hazard.height * .45,
+          hazard.x + hazard.w * .5,
+          hazard.baseY - hazard.height * .82
+        );
+        ctx.quadraticCurveTo(
+          hazard.x + hazard.w - 7,
+          hazard.baseY - hazard.height * .48,
+          hazard.x + hazard.w - 11,
+          hazard.baseY - 8
+        );
+        ctx.closePath();
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+
+      ctx.fillStyle = "#294e60";
+      roundedRect(hazard.x, hazard.baseY - 10, hazard.w, 10, 3);
+      ctx.fill();
+      ctx.fillStyle = active ? "#ffb05f" : "#a8c9cb";
+      ctx.fillRect(hazard.x + 4, hazard.baseY - 6, hazard.w - 8, 3);
+      ctx.fillStyle = active ? "#ff684f" : "#597c83";
+      ctx.beginPath();
+      ctx.arc(hazard.x + hazard.w / 2, hazard.baseY - 12, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 
   function drawHydraulicLift() {
@@ -641,6 +723,7 @@
     drawBackground();
     drawTankAndPipes();
     drawTerrain();
+    drawHazards();
     drawHydraulicLift();
     drawObstacles();
     drawGoal();
