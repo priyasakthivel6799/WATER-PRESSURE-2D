@@ -272,15 +272,13 @@
       if (key === "KeyE" || key === "ArrowUp") playPressureSound(true);
       if (key === "KeyQ" || key === "ArrowDown") playPressureSound(false);
     }
-    if (key === "Space" && !keys.has("Space:held")) {
+    if ((key === "Space" || key === "KeyW") && !alreadyPressed) {
       jumpBufferTimer = JUMP_BUFFER_TIME;
-      keys.add("Space:held");
     }
   }
 
   function keyUp(key) {
     keys.delete(key);
-    if (key === "Space") keys.delete("Space:held");
   }
 
   function keyboardCode(event) {
@@ -292,8 +290,8 @@
 
   window.addEventListener("keydown", (event) => {
     const key = keyboardCode(event);
-    if (key === "KeyP" && event.repeat) return;
-    if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space"].includes(key)) event.preventDefault();
+    if (event.repeat && (key === "KeyP" || key === "KeyR")) return;
+    if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space", "KeyW"].includes(key)) event.preventDefault();
     keyDown(key);
   });
   window.addEventListener("keyup", (event) => keyUp(keyboardCode(event)));
@@ -381,7 +379,7 @@
     }
     const previousY = player.y;
     const gravity = player.vy < 0
-      ? keys.has("Space:held") ? HELD_JUMP_GRAVITY : RELEASED_JUMP_GRAVITY
+      ? keys.has("Space") || keys.has("KeyW") ? HELD_JUMP_GRAVITY : RELEASED_JUMP_GRAVITY
       : FALL_GRAVITY;
     player.vy = Math.min(MAX_FALL_SPEED, player.vy + gravity * dt);
     player.y += player.vy * dt;
