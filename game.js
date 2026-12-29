@@ -4,6 +4,7 @@
   const canvas = document.querySelector("#game");
   const ctx = canvas.getContext("2d");
   const status = document.querySelector("#status");
+  const restartButton = document.querySelector("#restart");
   const WIDTH = 960;
   const HEIGHT = 540;
   ctx.scale(canvas.width / WIDTH, canvas.height / HEIGHT);
@@ -176,6 +177,7 @@
     lives = 3;
     gameStatus = GAME_STATUS.PLAYING;
     gameOverReason = "";
+    time = 0;
     status.textContent = "Reach the goal flag on the far ledge.";
   }
 
@@ -290,6 +292,7 @@
 
   window.addEventListener("keydown", (event) => {
     const key = keyboardCode(event);
+    if (event.target === restartButton && (key === "Enter" || key === "Space")) return;
     if (event.repeat && (key === "KeyP" || key === "KeyR")) return;
     if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space", "KeyW"].includes(key)) event.preventDefault();
     keyDown(key);
@@ -301,7 +304,7 @@
     setLiftSound(false);
   });
 
-  document.querySelectorAll(".controls button").forEach((button) => {
+  document.querySelectorAll(".controls button[data-key]").forEach((button) => {
     const key = button.dataset.key;
     const release = () => {
       keyUp(key);
@@ -317,6 +320,7 @@
     button.addEventListener("pointercancel", release);
     button.addEventListener("lostpointercapture", release);
   });
+  restartButton.addEventListener("click", reset);
 
   function update(dt) {
     if (gameStatus !== GAME_STATUS.PLAYING) return;

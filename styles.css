@@ -118,6 +118,11 @@ canvas:focus-visible {
 
 .controls .pump { color: #78e2ed; }
 .controls .jump { min-width: 88px; }
+.controls .restart {
+  min-width: 106px;
+  border-color: #9c735f;
+  color: #ffd2a8;
+}
 
 .help {
   margin: 11px 0 0;
