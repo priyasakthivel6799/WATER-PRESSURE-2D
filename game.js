@@ -267,7 +267,7 @@
     if (touchesGoal) {
       won = true;
       playerState = "GOAL";
-      status.textContent = "Goal reached! Press R or ↻ to play again.";
+      status.textContent = "Level completed! Press R or ↻ to play again.";
     } else if (player.riding) {
       status.textContent = pressure >= PLATFORM_READY_PRESSURE
         ? "Platform raised—walk or jump to the far ledge!"
@@ -775,11 +775,11 @@
       ctx.textAlign = "center";
       ctx.fillStyle = won ? "#a8ffe5" : "#ffd2a8";
       ctx.font = "bold 31px Trebuchet MS, sans-serif";
-      ctx.fillText(won ? "GOAL REACHED!" : "GAME OVER", WIDTH / 2, 232);
+      ctx.fillText(won ? "LEVEL COMPLETED!" : "GAME OVER", WIDTH / 2, 232);
       ctx.fillStyle = "#e5f8ff";
       ctx.font = "16px Trebuchet MS, sans-serif";
       ctx.fillText(
-        won ? "You made it to the destination." : `${gameOverReason} Press R or ↻ to try again.`,
+        won ? "You reached the goal flag." : `${gameOverReason} Press R or ↻ to try again.`,
         WIDTH / 2,
         266
       );
