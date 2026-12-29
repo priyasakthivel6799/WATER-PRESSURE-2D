@@ -46,6 +46,7 @@
   let playerState = "GROUND";
   let won = false;
   let gameOver = false;
+  let gameOverReason = "";
   let jumpBufferTimer = 0;
   let coyoteTimer = 0;
   let lastTime = 0;
@@ -81,15 +82,21 @@
     lives = 3;
     won = false;
     gameOver = false;
+    gameOverReason = "";
     status.textContent = "Reach the exit on the far ledge.";
+  }
+
+  function endGame(reason) {
+    gameOver = true;
+    gameOverReason = reason;
+    playerState = "LOST";
+    status.textContent = `${reason} Press R or ↻ to try again.`;
   }
 
   function loseLife(reason) {
     lives = Math.max(0, lives - 1);
     if (lives === 0) {
-      gameOver = true;
-      playerState = "LOST";
-      status.textContent = "Out of lives. Press R or ↻ to try again.";
+      endGame("Out of lives.");
       return;
     }
 
@@ -251,7 +258,7 @@
         h: hazard.height
       };
       if (active && rectanglesOverlap(player, hitbox)) {
-        loseLife("Steam vent hit!");
+        endGame("Hit by a steam vent!");
         return;
       }
     }
@@ -742,10 +749,14 @@
       ctx.textAlign = "center";
       ctx.fillStyle = won ? "#a8ffe5" : "#ffd2a8";
       ctx.font = "bold 31px Trebuchet MS, sans-serif";
-      ctx.fillText(won ? "PRESSURE RELEASED!" : "OUT OF LIVES", WIDTH / 2, 232);
+      ctx.fillText(won ? "PRESSURE RELEASED!" : "GAME OVER", WIDTH / 2, 232);
       ctx.fillStyle = "#e5f8ff";
       ctx.font = "16px Trebuchet MS, sans-serif";
-      ctx.fillText(won ? "You found your way to safety." : "Press R or ↻ to try again.", WIDTH / 2, 266);
+      ctx.fillText(
+        won ? "You found your way to safety." : `${gameOverReason} Press R or ↻ to try again.`,
+        WIDTH / 2,
+        266
+      );
       ctx.textAlign = "start";
     }
   }
