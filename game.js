@@ -151,19 +151,21 @@
       jumpBufferTimer = 0;
     }
 
+    const surfaces = solids.concat(obstacles, [{ x: platform.x, y: platform.y, w: platform.w, h: platform.h, kind: "platform" }]);
     const previousX = player.x;
     player.x += player.vx * dt;
     player.x = Math.max(0, Math.min(WIDTH - player.w, player.x));
-    for (const obstacle of obstacles) {
-      const overlapsY = player.y + player.h > obstacle.y && player.y < obstacle.y + obstacle.h;
-      const overlapsX = player.x + player.w > obstacle.x && player.x < obstacle.x + obstacle.w;
+    for (const surface of surfaces) {
+      const overlapsY = player.y + player.h > surface.y && player.y < surface.y + surface.h;
+      const overlapsX = player.x + player.w > surface.x && player.x < surface.x + surface.w;
       if (overlapsX && overlapsY) {
-        if (previousX + player.w <= obstacle.x) player.x = obstacle.x - player.w;
-        else if (previousX >= obstacle.x + obstacle.w) player.x = obstacle.x + obstacle.w;
+        if (player.vx > 0 && previousX + player.w <= surface.x) player.x = surface.x - player.w;
+        else if (player.vx < 0 && previousX >= surface.x + surface.w) player.x = surface.x + surface.w;
         player.vx = 0;
       }
     }
-    const oldBottom = player.y + player.h;
+    const previousY = player.y;
+    const oldBottom = previousY + player.h;
     const gravity = player.vy < 0
       ? keys.has("Space:held") ? HELD_JUMP_GRAVITY : RELEASED_JUMP_GRAVITY
       : FALL_GRAVITY;
@@ -172,11 +174,11 @@
     player.grounded = false;
     player.riding = false;
 
-    const surfaces = solids.concat(obstacles, [{ x: platform.x, y: platform.y, w: platform.w, h: platform.h, kind: "platform" }]);
     playerState = "AIRBORNE";
     for (const surface of surfaces) {
       const overlapsX = player.x + player.w > surface.x && player.x < surface.x + surface.w;
       const newBottom = player.y + player.h;
+      const surfaceBottom = surface.y + surface.h;
       if (overlapsX && player.vy >= 0 && oldBottom <= surface.y + 5 && newBottom >= surface.y) {
         player.y = surface.y - player.h;
         player.vy = 0;
@@ -185,6 +187,9 @@
         playerState = surface.kind === "platform"
           ? "PLATFORM"
           : surface.kind === "crate" ? "CRATE" : "GROUND";
+      } else if (overlapsX && player.vy < 0 && previousY >= surfaceBottom - 5 && player.y <= surfaceBottom) {
+        player.y = surfaceBottom;
+        player.vy = 0;
       }
     }
 
